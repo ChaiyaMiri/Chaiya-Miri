@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chaiya Miri — Finance Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#f5f4f0;--surface:#fff;--surface2:#f0ede8;--border:#e2dfd8;--text:#1a1a18;--text2:#6b6960;--text3:#9b9890;--accent:#b85c38;--accent2:#e8744f;--green:#2d7a50;--green-bg:#eaf4ee;--red:#b83228;--red-bg:#fdf0ee;--amber:#a06520;--amber-bg:#fdf5e6;--blue:#2460a7;--blue-bg:#eaf1fb;--radius:12px;--radius-sm:8px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);height:100%;overflow:hidden}
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:210px;min-height:100vh;background:var(--text);color:#fff;display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-brand{padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,0.08)}
+.sidebar-brand .logo{font-size:17px;font-weight:600}
+.sidebar-brand .sub{font-size:10px;color:rgba(255,255,255,0.35);margin-top:2px;text-transform:uppercase;letter-spacing:0.5px}
+.sidebar-nav{padding:12px 10px;flex:1;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:var(--radius-sm);font-size:13px;font-weight:400;color:rgba(255,255,255,0.55);cursor:pointer;transition:all 0.15s;border:none;background:none;width:100%;text-align:left;font-family:inherit}
+.nav-item:hover{background:rgba(255,255,255,0.07);color:#fff}
+.nav-item.active{background:var(--accent);color:#fff;font-weight:500}
+.sidebar-footer{padding:12px 16px;border-top:1px solid rgba(255,255,255,0.08);font-size:10px;color:rgba(255,255,255,0.25);line-height:1.6}
+.sync-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4caf50;margin-right:4px;vertical-align:middle}
+.sync-dot.syncing{background:#f59e0b;animation:pulse 1s infinite}
+.sync-dot.error{background:#ef4444}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 22px;height:56px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:600}
+.topbar-actions{display:flex;gap:8px;align-items:center}
+.content{padding:22px;overflow-y:auto;flex:1}
+.btn{padding:7px 14px;border-radius:var(--radius-sm);font-size:12.5px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;transition:all 0.15s}
+.btn:hover{background:var(--surface2)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn-sm{padding:4px 9px;font-size:11.5px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px}
+.card-title{font-size:12px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.metric-label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.metric-value{font-size:22px;font-weight:600;letter-spacing:-.5px;font-family:'DM Mono',monospace}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:3px}
+.metric.accent{border-left:3px solid var(--accent)}
+.metric.green{border-left:3px solid var(--green)}
+.metric.amber{border-left:3px solid var(--amber)}
+.metric.blue{border-left:3px solid var(--blue)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.section-header h2{font-size:14px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;padding:9px 10px;border-bottom:1px solid var(--border);text-align:left;background:var(--bg)}
+tbody td{padding:10px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--bg)}
+.table-wrap{overflow-x:auto}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500}
+.badge-green{background:var(--green-bg);color:var(--green)}
+.badge-amber{background:var(--amber-bg);color:var(--amber)}
+.badge-gray{background:var(--surface2);color:var(--text2)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+label{font-size:11.5px;font-weight:500;color:var(--text2)}
+input,select,textarea{padding:8px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:60px}
+.partner-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:500}
+.partner-satya{background:#fef3e8;color:#a06520}
+.partner-shashi{background:#eaf4fb;color:#1e5fa0}
+.partner-martin{background:#eaf6f0;color:#2d7a50}
+.partner-multiple{background:var(--surface2);color:var(--text2)}
+.page{display:none}
+.page.active{display:block}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius);padding:24px;width:500px;max-width:95vw;max-height:88vh;overflow-y:auto}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.modal-title{font-size:15px;font-weight:600}
+.modal-close{background:none;border:none;cursor:pointer;font-size:18px;color:var(--text2);line-height:1}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.chart-wrap{position:relative;height:220px}
+.tabs{display:flex;gap:3px;margin-bottom:16px;background:var(--surface2);padding:3px;border-radius:var(--radius-sm);width:fit-content}
+.tab{padding:6px 14px;border-radius:6px;font-size:12.5px;font-weight:500;cursor:pointer;color:var(--text2);border:none;background:none;font-family:inherit;transition:all .15s}
+.tab.active{background:var(--surface);color:var(--text)}
+.salary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.amt{font-family:'DM Mono',monospace;font-size:12.5px}
+.amt-pos{color:var(--green)}
+.amt-neg{color:var(--red)}
+.empty{text-align:center;padding:32px;color:var(--text3);font-size:13px}
+.progress-bar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:3px;background:var(--accent);transition:width .3s}
+.filter-row{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+.filter-row input{flex:1}
+.filter-row select{width:150px}
+.user-badge{background:var(--accent);color:#fff;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;padding:10px 16px;border-radius:var(--radius-sm);font-size:13px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+/* Setup screen */
+#setup-screen{position:fixed;inset:0;background:var(--bg);z-index:400;display:flex;align-items:center;justify-content:center}
+#setup-screen .setup-card{background:var(--surface);border-radius:16px;padding:32px;width:480px;max-width:95vw;border:1px solid var(--border)}
+#setup-screen h1{font-size:22px;font-weight:600;margin-bottom:6px}
+#setup-screen p{font-size:13px;color:var(--text2);margin-bottom:20px;line-height:1.6}
+#setup-screen .step{display:flex;align-items:flex-start;gap:14px;padding:14px;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:10px}
+#setup-screen .step-num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;margin-top:1px}
+#setup-screen .step-body{font-size:13px;line-height:1.5}
+#setup-screen .step-body strong{font-weight:600;display:block;margin-bottom:2px}
+#setup-screen .step-body code{font-family:'DM Mono',monospace;font-size:12px;background:var(--border);padding:1px 6px;border-radius:4px}
+#setup-screen .config-form{margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
+#setup-screen .config-form h3{font-size:14px;font-weight:600;margin-bottom:14px}
+/* Loading */
+.loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:300;gap:12px}
+.spinner{width:34px;height:34px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+/* Who are you */
+#whoami-modal .who-btn{display:flex;align-items:center;gap:12px;padding:13px 16px;font-size:14px;width:100%;margin-bottom:8px;text-align:left}
+</style>
+</head>
+<body>
+
+<!-- FIREBASE SETUP SCREEN (shown when not yet configured) -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div style="font-size:28px;margin-bottom:10px;">🍛</div>
+    <h1>Chaiya Miri — First-Time Setup</h1>
+    <p>This app uses Firebase (free) so all directors share data in real time. Follow these steps once — takes about 5 minutes.</p>
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Create a free Firebase project</strong>
+        Go to <a href="https://console.firebase.google.com" target="_blank" style="color:var(--accent);">console.firebase.google.com</a> → click <em>Add project</em> → name it <code>chaiya-miri</code> → disable Google Analytics → click <em>Create project</em>.
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Enable Realtime Database</strong>
+        In the left sidebar → <em>Build → Realtime Database</em> → click <em>Create database</em> → choose <em>Singapore</em> (ap-southeast-1) → select <em>Start in test mode</em> → click <em>Enable</em>.
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Get your app credentials</strong>
+        Click the ⚙️ gear icon → <em>Project settings</em> → scroll to <em>Your apps</em> → click the <em>&lt;/&gt;</em> (Web) icon → register app (any name) → copy the <code>firebaseConfig</code> values below.
+      </div>
+    </div>
+
+    <div class="config-form">
+      <h3>Paste your Firebase config here:</h3>
+      <div class="form-grid" style="gap:10px;">
+        <div class="form-group full"><label>API Key</label><input type="text" id="cfg-apikey" placeholder="AIzaSy..."></div>
+        <div class="form-group full"><label>Database URL</label><input type="text" id="cfg-dburl" placeholder="https://chaiya-miri-default-rtdb.asia-southeast1.firebasedatabase.app"></div>
+        <div class="form-group full"><label>Project ID</label><input type="text" id="cfg-projectid" placeholder="chaiya-miri"></div>
+        <div class="form-group full"><label>App ID</label><input type="text" id="cfg-appid" placeholder="1:123456789:web:abc123..."></div>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="saveConfig()">Connect & Launch App</button>
+      </div>
+      <p style="font-size:11px;color:var(--text3);margin-top:10px;">These credentials are saved in your browser only. Share this HTML file with your directors — they'll each enter the same credentials once.</p>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading-overlay" style="display:none;">
+  <div class="spinner"></div>
+  <div style="font-size:14px;color:var(--text2);">Connecting to shared database…</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- WHO ARE YOU -->
+<div class="modal-overlay" id="whoami-modal">
+  <div class="modal" style="max-width:320px;">
+    <div class="modal-header"><div class="modal-title">🍛 Who are you?</div></div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:16px;">Select your name so entries are attributed correctly.</p>
+    <button class="btn btn-primary who-btn" onclick="setUser('Satya')">🟠 Satya</button>
+    <button class="btn who-btn" style="background:var(--blue-bg);color:var(--blue);border-color:var(--blue-bg);" onclick="setUser('Shashi')">🔵 Shashi</button>
+    <button class="btn who-btn" style="background:var(--green-bg);color:var(--green);border-color:var(--green-bg);" onclick="setUser('Martin')">🟢 Martin</button>
+    <button class="btn who-btn" style="font-size:13px;" onclick="setUser('Staff')">👤 Staff (view only)</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app" id="app-shell" style="display:none;">
+
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <div class="logo">🍛 Chaiya Miri</div>
+    <div class="sub">Ceylon Heritage Sdn Bhd</div>
+  </div>
+  <div class="sidebar-nav">
+    <button class="nav-item active" onclick="showPage('dashboard')"><span>📊</span><span>Dashboard</span></button>
+    <button class="nav-item" onclick="showPage('transactions')"><span>💳</span><span>Transactions</span></button>
+    <button class="nav-item" onclick="showPage('setup')"><span>🏗️</span><span>Setup Expenses</span></button>
+    <button class="nav-item" onclick="showPage('groceries')"><span>🛒</span><span>Groceries</span></button>
+    <button class="nav-item" onclick="showPage('fixedcosts')"><span>📋</span><span>Fixed Costs</span></button>
+    <button class="nav-item" onclick="showPage('salary')"><span>👤</span><span>Salaries</span></button>
+  </div>
+  <div class="sidebar-footer">
+    <span class="sync-dot" id="sync-dot"></span><span id="sync-label">Connecting…</span><br>
+    <span id="sidebar-user"></span>
+    <button onclick="resetConfig()" style="background:none;border:none;color:rgba(255,255,255,0.2);font-size:10px;cursor:pointer;margin-top:6px;display:block;font-family:inherit;">⚙ Change Firebase config</button>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="topbar">
+      <div class="topbar-title">Dashboard</div>
+      <div class="topbar-actions">
+        <span style="font-size:11px;color:var(--text3);" id="last-sync-label"></span>
+        <span class="user-badge" id="topbar-user"></span>
+        <button class="btn btn-primary" onclick="openModal('modal-transaction')">+ New Entry</button>
+      </div>
+    </div>
+    <div class="content">
+      <div class="metrics">
+        <div class="metric accent"><div class="metric-label">Total Contributions</div><div class="metric-value" id="m-total">RM 0</div><div class="metric-sub">Modal account</div></div>
+        <div class="metric green"><div class="metric-label">Setup Paid</div><div class="metric-value" id="m-paid">RM 0</div><div class="metric-sub" id="m-paid-sub">0%</div></div>
+        <div class="metric amber"><div class="metric-label">Outstanding</div><div class="metric-value" id="m-balance">RM 0</div><div class="metric-sub">Setup balance</div></div>
+        <div class="metric blue"><div class="metric-label">Groceries (Month)</div><div class="metric-value" id="m-groceries">RM 0</div><div class="metric-sub">Current month total</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-title">Partner Contributions</div><div class="chart-wrap"><canvas id="chart-partners" role="img" aria-label="Partner contributions"></canvas></div></div>
+        <div class="card"><div class="card-title">Setup Budget vs Paid</div><div class="chart-wrap"><canvas id="chart-setup" role="img" aria-label="Setup budget vs paid"></canvas></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-header"><h2>Recent Transactions</h2><button class="btn btn-sm" onclick="showPage('transactions')">View all</button></div>
+          <div id="recent-txn"></div>
+        </div>
+        <div class="card">
+          <div class="section-header"><h2>Partner Breakdown</h2></div>
+          <div id="partner-breakdown"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSACTIONS -->
+  <div id="page-transactions" class="page">
+    <div class="topbar"><div class="topbar-title">Transactions</div><div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('modal-transaction')">+ Add Transaction</button></div></div>
+    <div class="content">
+      <div class="card">
+        <div class="filter-row">
+          <input type="text" placeholder="Search item, receipt, remarks…" id="txn-search" oninput="renderTransactions()">
+          <select id="txn-filter-paid" onchange="renderTransactions()"><option value="">All partners</option><option>Satya</option><option>Shashi</option><option>Martin</option></select>
+          <select id="txn-filter-cat" onchange="renderTransactions()"><option value="">All categories</option><option>Company</option><option>Operations</option><option>Misc</option></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Date</th><th>Receipt</th><th>Item</th><th>Satya</th><th>Shashi</th><th>Martin</th><th>Remarks</th><th>Added by</th><th></th></tr></thead>
+            <tbody id="txn-tbody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:16px;font-size:12.5px;flex-wrap:wrap;">
+          <span>Satya: <strong class="amt" id="txn-total-satya">RM 0</strong></span>
+          <span>Shashi: <strong class="amt" id="txn-total-shashi">RM 0</strong></span>
+          <span>Martin: <strong class="amt" id="txn-total-martin">RM 0</strong></span>
+          <span style="margin-left:auto;">Grand Total: <strong class="amt" id="txn-grand">RM 0</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETUP EXPENSES -->
+  <div id="page-setup" class="page">
+    <div class="topbar"><div class="topbar-title">Setup Expenses</div><div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('modal-setup')">+ Add Item</button></div></div>
+    <div class="content">
+      <div class="metrics" style="grid-template-columns:repeat(3,1fr);">
+        <div class="metric accent"><div class="metric-label">Total Budget</div><div class="metric-value" id="setup-budget">RM 0</div></div>
+        <div class="metric green"><div class="metric-label">Amount Paid</div><div class="metric-value" id="setup-paid2">RM 0</div></div>
+        <div class="metric amber"><div class="metric-label">Outstanding</div><div class="metric-value" id="setup-outstanding">RM 0</div></div>
+      </div>
+      <div class="card"><div id="setup-list"></div></div>
+    </div>
+  </div>
+
+  <!-- GROCERIES -->
+  <div id="page-groceries" class="page">
+    <div class="topbar"><div class="topbar-title">Monthly Groceries</div><div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('modal-grocery')">+ Add Purchase</button></div></div>
+    <div class="content">
+      <div class="metrics">
+        <div class="metric blue"><div class="metric-label">Grand Total</div><div class="metric-value" id="groc-grand">RM 0</div></div>
+        <div class="metric green"><div class="metric-label">Martin</div><div class="metric-value" id="groc-martin">RM 0</div></div>
+        <div class="metric amber"><div class="metric-label">Shashi</div><div class="metric-value" id="groc-shashi">RM 0</div></div>
+        <div class="metric accent"><div class="metric-label">Satya</div><div class="metric-value" id="groc-satya">RM 0</div></div>
+      </div>
+      <div class="card">
+        <div class="filter-row">
+          <select id="groc-month" onchange="renderGroceries()"><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+          <input type="text" placeholder="Search shop…" id="groc-search" oninput="renderGroceries()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Month</th><th>Week</th><th>Shop</th><th>Cost (RM)</th><th>Martin</th><th>Shashi</th><th>Satya</th><th></th></tr></thead>
+            <tbody id="groc-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIXED COSTS -->
+  <div id="page-fixedcosts" class="page">
+    <div class="topbar"><div class="topbar-title">Fixed Monthly Costs</div><div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('modal-fixed')">+ Add</button></div></div>
+    <div class="content">
+      <div class="metrics" style="grid-template-columns:repeat(2,1fr);">
+        <div class="metric accent"><div class="metric-label">Total Monthly Fixed</div><div class="metric-value" id="fixed-total">RM 0</div></div>
+        <div class="metric amber"><div class="metric-label">Pending Setup</div><div class="metric-value" id="fixed-pending">0</div><div class="metric-sub">items TBD</div></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Description</th><th>Amount (RM)</th><th>Recipient</th><th>Bank</th><th>Account No.</th><th>Status</th><th></th></tr></thead>
+            <tbody id="fixed-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SALARY -->
+  <div id="page-salary" class="page">
+    <div class="topbar"><div class="topbar-title">Employee Salaries</div><div class="topbar-actions"><button class="btn btn-primary" onclick="openModal('modal-salary')">+ Add Staff</button></div></div>
+    <div class="content">
+      <div class="metrics" style="grid-template-columns:repeat(3,1fr);">
+        <div class="metric accent"><div class="metric-label">Total Gross</div><div class="metric-value" id="sal-gross">RM 0</div></div>
+        <div class="metric green"><div class="metric-label">Total Net</div><div class="metric-value" id="sal-net">RM 0</div></div>
+        <div class="metric blue"><div class="metric-label">Employer Contributions</div><div class="metric-value" id="sal-employer">RM 0</div></div>
+      </div>
+      <div class="tabs" id="salary-tabs"></div>
+      <div id="salary-content"></div>
+    </div>
+  </div>
+
+</div><!-- .main -->
+</div><!-- .app -->
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-transaction">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Transaction</div><button class="modal-close" onclick="closeModal('modal-transaction')">✕</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input type="date" id="txn-date"></div>
+      <div class="form-group"><label>Receipt No.</label><input type="text" id="txn-receipt" placeholder="e.g. Online Maybank"></div>
+      <div class="form-group"><label>Category</label><select id="txn-cat"><option>Company</option><option>Operations</option><option>Misc</option></select></div>
+      <div class="form-group"><label>Paid By</label><select id="txn-paidby"><option value="satya">Satya</option><option value="shashi">Shashi</option><option value="martin">Martin</option></select></div>
+      <div class="form-group full"><label>Item Description</label><input type="text" id="txn-item" placeholder="Describe the item or payment"></div>
+      <div class="form-group"><label>Amount (RM)</label><input type="number" id="txn-amount" placeholder="0.00" step="0.01"></div>
+      <div class="form-group"><label>Recipient (Paid to)</label><input type="text" id="txn-recipient" placeholder="Company / person name"></div>
+      <div class="form-group full"><label>Remarks</label><textarea id="txn-remarks" placeholder="Any notes…"></textarea></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('modal-transaction')">Cancel</button><button class="btn btn-primary" onclick="saveTransaction()">Save Transaction</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-grocery">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Grocery Purchase</div><button class="modal-close" onclick="closeModal('modal-grocery')">✕</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Month</label><select id="groc-m"><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select></div>
+      <div class="form-group"><label>Week</label><select id="groc-w"><option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option><option value="4">Week 4</option></select></div>
+      <div class="form-group"><label>Shop Name</label><input type="text" id="groc-shop" placeholder="e.g. A&Z Wholesale"></div>
+      <div class="form-group"><label>Cost (RM)</label><input type="number" id="groc-cost" placeholder="0.00" step="0.01"></div>
+      <div class="form-group full"><label>Paid By</label><select id="groc-paidby"><option value="martin">Martin</option><option value="shashi">Shashi</option><option value="satya">Satya</option></select></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('modal-grocery')">Cancel</button><button class="btn btn-primary" onclick="saveGrocery()">Save</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-fixed">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Fixed Monthly Cost</div><button class="modal-close" onclick="closeModal('modal-fixed')">✕</button></div>
+    <div class="form-grid">
+      <div class="form-group full"><label>Description</label><input type="text" id="fixed-desc" placeholder="e.g. Shop Lot Rental"></div>
+      <div class="form-group"><label>Amount (RM)</label><input type="number" id="fixed-amt" placeholder="0.00" step="0.01"></div>
+      <div class="form-group"><label>Status</label><select id="fixed-status"><option value="active">Active</option><option value="pending">Pending Setup</option></select></div>
+      <div class="form-group full"><label>Recipient</label><input type="text" id="fixed-recip" placeholder="Company / Person name"></div>
+      <div class="form-group"><label>Bank</label><input type="text" id="fixed-bank" placeholder="e.g. Public Bank"></div>
+      <div class="form-group"><label>Account Number</label><input type="text" id="fixed-acc" placeholder="Account no."></div>
+      <div class="form-group full"><label>Remarks</label><input type="text" id="fixed-rem" placeholder="Notes…"></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('modal-fixed')">Cancel</button><button class="btn btn-primary" onclick="saveFixed()">Save</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-salary">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Staff Salary Record</div><button class="modal-close" onclick="closeModal('modal-salary')">✕</button></div>
+    <div class="form-grid">
+      <div class="form-group"><label>Month</label><select id="sal-month"><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select></div>
+      <div class="form-group"><label>Name</label><input type="text" id="sal-name" placeholder="Staff name"></div>
+      <div class="form-group"><label>Monthly Salary (RM)</label><input type="number" id="sal-base" placeholder="0.00" oninput="calcSalary()"></div>
+      <div class="form-group"><label>Working Days/Month</label><input type="number" id="sal-wdays" value="27" oninput="calcSalary()"></div>
+      <div class="form-group"><label>Normal Days Worked</label><input type="number" id="sal-ndays" placeholder="0" oninput="calcSalary()"></div>
+      <div class="form-group"><label>Public Holiday Days</label><input type="number" id="sal-phdays" value="0" oninput="calcSalary()"></div>
+      <div class="form-group"><label>OT Hours</label><input type="number" id="sal-ot" value="0" oninput="calcSalary()"></div>
+      <div class="form-group"><label>Payment Method</label><select id="sal-pay"><option>Bank Transfer</option><option>Cash</option></select></div>
+      <div class="form-group"><label>EPF Deduction (%)</label><input type="number" id="sal-epf" value="11"></div>
+      <div class="form-group"><label>SOCSO+EIS (%)</label><input type="number" id="sal-socso" value="0.7"></div>
+      <div class="form-group full" id="sal-preview" style="background:var(--bg);border-radius:var(--radius-sm);padding:10px;font-size:12.5px;display:none;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+          <span style="color:var(--text2);">Gross:</span><span id="prev-gross" style="font-weight:500;font-family:'DM Mono',monospace;"></span>
+          <span style="color:var(--text2);">Net:</span><span id="prev-net" style="font-weight:500;font-family:'DM Mono',monospace;color:var(--green);"></span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('modal-salary')">Cancel</button><button class="btn btn-primary" onclick="saveSalary()">Save Record</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-setup">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Add Setup Expense</div><button class="modal-close" onclick="closeModal('modal-setup')">✕</button></div>
+    <div class="form-grid">
+      <div class="form-group full"><label>Category</label><input type="text" id="setup-cat" placeholder="e.g. Renovation works"></div>
+      <div class="form-group full"><label>Item Description</label><input type="text" id="setup-item-desc" placeholder="Describe the item"></div>
+      <div class="form-group"><label>Budget (RM)</label><input type="number" id="setup-item-budget" placeholder="0.00" step="0.01"></div>
+      <div class="form-group"><label>Payment Made (RM)</label><input type="number" id="setup-item-paid" placeholder="0.00" step="0.01"></div>
+      <div class="form-group full"><label>Paid By</label><select id="setup-item-by"><option>Satya</option><option>Shashi</option><option>Martin</option><option>Multiple</option></select></div>
+      <div class="form-group full"><label>Remarks</label><input type="text" id="setup-item-remarks" placeholder="Notes…"></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('modal-setup')">Cancel</button><button class="btn btn-primary" onclick="saveSetupItem()">Save</button></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIG & FIREBASE INIT
+// ═══════════════════════════════════════════════════════════════
+const CFG_KEY = 'chaiya_firebase_cfg';
+const USER_KEY = 'chaiya_user';
+let db = null;
+let currentUser = sessionStorage.getItem(USER_KEY) || '';
+
+function saveConfig() {
+  const apiKey = document.getElementById('cfg-apikey').value.trim();
+  const dbUrl = document.getElementById('cfg-dburl').value.trim();
+  const projectId = document.getElementById('cfg-projectid').value.trim();
+  const appId = document.getElementById('cfg-appid').value.trim();
+  if (!apiKey || !dbUrl || !projectId || !appId) { alert('Please fill in all 4 fields.'); return; }
+  const cfg = { apiKey, databaseURL: dbUrl, projectId, appId, authDomain: projectId + '.firebaseapp.com' };
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  initFirebase(cfg);
+}
+
+function resetConfig() {
+  if (!confirm('This will clear your Firebase config. You will need to re-enter it.')) return;
+  localStorage.removeItem(CFG_KEY);
+  location.reload();
+}
+
+function initFirebase(cfg) {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('loading-overlay').style.display = 'flex';
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    db = firebase.database();
+    db.ref('.info/connected').on('value', snap => {
+      setSyncStatus(snap.val() ? 'ok' : 'error');
+    });
+    showWhoami();
+  } catch(e) {
+    alert('Firebase connection failed. Please check your config.\n\n' + e.message);
+    document.getElementById('setup-screen').style.display = 'flex';
+    document.getElementById('loading-overlay').style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// USER
+// ═══════════════════════════════════════════════════════════════
+function showWhoami() {
+  document.getElementById('loading-overlay').style.display = 'none';
+  if (currentUser) { launchApp(); return; }
+  openModal('whoami-modal');
+}
+
+function setUser(name) {
+  currentUser = name;
+  sessionStorage.setItem(USER_KEY, name);
+  closeModal('whoami-modal');
+  launchApp();
+}
+
+function launchApp() {
+  document.getElementById('topbar-user').textContent = currentUser;
+  document.getElementById('sidebar-user').textContent = 'Signed in as ' + currentUser;
+  document.getElementById('app-shell').style.display = 'flex';
+  attachListeners();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// REALTIME LISTENERS
+// ═══════════════════════════════════════════════════════════════
+let data = { transactions: [], setupExpenses: [], groceries: [], fixedCosts: [], salaries: [] };
+
+function attachListeners() {
+  setSyncStatus('syncing');
+
+  db.ref('transactions').on('value', snap => {
+    const val = snap.val();
+    data.transactions = val ? Object.values(val) : getDefaultTransactions().map(t => { db.ref('transactions/' + t.id).set(t); return t; });
+    renderAll();
+    setSyncStatus('ok');
+    updateSyncTime();
+  });
+
+  db.ref('setupExpenses').on('value', snap => {
+    const val = snap.val();
+    data.setupExpenses = val ? Object.values(val) : getDefaultSetup().map(t => { db.ref('setupExpenses/' + t.id).set(t); return t; });
+    renderAll();
+  });
+
+  db.ref('groceries').on('value', snap => {
+    const val = snap.val();
+    data.groceries = val ? Object.values(val) : getDefaultGroceries().map(t => { db.ref('groceries/' + t.id).set(t); return t; });
+    renderAll();
+  });
+
+  db.ref('fixedCosts').on('value', snap => {
+    const val = snap.val();
+    data.fixedCosts = val ? Object.values(val) : getDefaultFixed().map(t => { db.ref('fixedCosts/' + t.id).set(t); return t; });
+    renderAll();
+  });
+
+  db.ref('salaries').on('value', snap => {
+    const val = snap.val();
+    data.salaries = val ? Object.values(val) : getDefaultSalaries().map(t => { db.ref('salaries/' + t.id).set(t); return t; });
+    renderAll();
+  });
+}
+
+function genId() { return Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
+
+function setSyncStatus(state) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  if (!dot) return;
+  dot.className = 'sync-dot' + (state === 'syncing' ? ' syncing' : state === 'error' ? ' error' : '');
+  lbl.textContent = state === 'ok' ? 'Live sync' : state === 'syncing' ? 'Syncing…' : 'Offline';
+}
+
+function updateSyncTime() {
+  const el = document.getElementById('last-sync-label');
+  if (el) el.textContent = 'Synced ' + new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DEFAULT DATA
+// ═══════════════════════════════════════════════════════════════
+function getDefaultTransactions() {
+  return [
+    {id:'t1',date:'2026-01-08',receipt:'Online Maybank',category:'Company',item:'Booking of shoplot',satya:5000,shashi:0,martin:0,remarks:'Paid to Wen Management',addedBy:'Martin'},
+    {id:'t2',date:'2026-02-13',receipt:'Online Maybank',category:'Company',item:'50% payment for shoplot (RM 22,500)',satya:8750,shashi:0,martin:13750,remarks:'Paid to Wen Management',addedBy:'Martin'},
+    {id:'t3',date:'2026-02-25',receipt:'Online CIMB',category:'Company',item:'Incorporation payment to JM',satya:0,shashi:0,martin:3024,remarks:'Paid to JM',addedBy:'Martin'},
+    {id:'t4',date:'2026-03-04',receipt:'Online Maybank',category:'Company',item:'50% second payment for shoplot',satya:7500,shashi:20000,martin:0,remarks:'Paid to Wen Management',addedBy:'Martin'},
+    {id:'t5',date:'2026-03-04',receipt:'Online CIMB',category:'Company',item:'Miscellanous',satya:0,shashi:0,martin:875,remarks:'Paid to Wen Management',addedBy:'Martin'},
+    {id:'t6',date:'2026-03-07',receipt:'Online CIMB',category:'Company',item:'Rental + Utilities Deposit',satya:0,shashi:0,martin:15500,remarks:'Paid to Chen Shi Properties',addedBy:'Martin'},
+    {id:'t7',date:'2026-03-07',receipt:'Online CIMB',category:'Company',item:'CTC Stamping Fee',satya:0,shashi:0,martin:1604,remarks:'Paid to Chen Shi Properties',addedBy:'Martin'},
+    {id:'t8',date:'2026-03-28',receipt:'Online Maybank',category:'Company',item:'30% Renovation Deposit',satya:7100,shashi:6000,martin:0,remarks:'Paid to Tres Montis',addedBy:'Martin'},
+    {id:'t9',date:'2026-04-01',receipt:'Online CIMB',category:'Company',item:'February Water Bill',satya:0,shashi:0,martin:20.55,remarks:'Paid to Laku',addedBy:'Martin'},
+    {id:'t10',date:'2026-04-09',receipt:'Online CIMB',category:'Company',item:'50% Signage deposit',satya:0,shashi:2457,martin:0,remarks:'Paid to Superior Signs',addedBy:'Martin'},
+    {id:'t11',date:'2026-04-15',receipt:'Online Maybank',category:'Company',item:'50% Renovation Payment',satya:9344,shashi:0,martin:3207,remarks:'Paid to Tres Montis',addedBy:'Martin'},
+    {id:'t12',date:'2026-04-18',receipt:'Online Maybank',category:'Company',item:'50% Renovation Payment',satya:0,shashi:9236,martin:0,remarks:'Paid to Tres Montis',addedBy:'Martin'},
+    {id:'t13',date:'2026-04-19',receipt:'Online CIMB',category:'Company',item:'50% Deposit Wiring Works',satya:0,shashi:0,martin:1000,remarks:'Paid to Xing Sheng Aircond',addedBy:'Martin'},
+    {id:'t14',date:'2026-04-21',receipt:'Direct Payment',category:'Company',item:'Lighting Accessories KM Lightings',satya:0,shashi:0,martin:197.4,remarks:'Paid to KM Lightings',addedBy:'Martin'},
+    {id:'t15',date:'2026-04-23',receipt:'Online CIMB',category:'Company',item:'Remaining 50% Wiring Works',satya:0,shashi:0,martin:1300,remarks:'Paid to Xing Sheng Aircond',addedBy:'Martin'},
+    {id:'t16',date:'2026-05-07',receipt:'Online Maybank',category:'Company',item:'April Month 50% Rental',satya:1750,shashi:0,martin:0,remarks:'Paid to Chen Shi Properties',addedBy:'Satya'},
+    {id:'t17',date:'2026-05-11',receipt:'Direct Payment',category:'Company',item:'Bulbs from KM Lightings',satya:0,shashi:0,martin:49.6,remarks:'Paid to KM Lightings',addedBy:'Martin'},
+    {id:'t18',date:'2026-05-12',receipt:'Online CIMB',category:'Company',item:'Meter Fee',satya:0,shashi:0,martin:750,remarks:'Paid to Thian Chian Fatt',addedBy:'Martin'},
+    {id:'t19',date:'2026-05-13',receipt:'Online Maybank',category:'Company',item:'50% Signage remaining payment',satya:0,shashi:2457,martin:0,remarks:'Paid to Superior Signs',addedBy:'Shashi'},
+    {id:'t20',date:'2026-05-19',receipt:'Online CIMB',category:'Company',item:'Chef Room Rental Deposit',satya:0,shashi:0,martin:2600,remarks:'Paid to Cindy Wong & Ong Chee Yee',addedBy:'Martin'},
+    {id:'t21',date:'2026-05-25',receipt:'Online CIMB',category:'Company',item:'May Month Shop Rental',satya:1750,shashi:1750,martin:0,remarks:'Paid to Kekal Niagawan Sdn Bhd',addedBy:'Shashi'},
+    {id:'t22',date:'2026-05-24',receipt:'Online CIMB',category:'Company',item:'Serving Carrier for BLR',satya:0,shashi:0,martin:115,remarks:'Paid to little india ipoh',addedBy:'Martin'},
+    {id:'t23',date:'2026-05-26',receipt:'Online CIMB',category:'Company',item:'5 hole Bain Marie c/w 10 trays',satya:0,shashi:0,martin:2600,remarks:'Paid to Nanyang Steel',addedBy:'Martin'},
+    {id:'t24',date:'2026-05-26',receipt:'Online CIMB',category:'Company',item:'2x Oil Filter for Basin and Cooking Stove',satya:0,shashi:0,martin:700,remarks:'Paid to Tres Montis',addedBy:'Martin'},
+    {id:'t25',date:'2026-05-25',receipt:'Online CIMB',category:'Company',item:'BKK-MYY Flight Ticket for Chef',satya:313.57,shashi:0,martin:0,remarks:'Paid to Airasia',addedBy:'Satya'},
+    {id:'t26',date:'2026-05-30',receipt:'Direct Payment',category:'Company',item:'Items to set up kitchen',satya:4582.25,shashi:0,martin:0,remarks:'Paid to MDS',addedBy:'Satya'},
+  ];
+}
+function getDefaultSetup() {
+  return [
+    {id:'s1',category:'Shoplot Payment',item:'3+1 Monthly Payment, Deposits & Fees',budget:16979,paid:16979,paidBy:'Multiple',remarks:'Refundable RM 11,000'},
+    {id:'s2',category:'Shoplot Payment',item:'Payment for taking over business',budget:55000,paid:55000,paidBy:'Multiple',remarks:''},
+    {id:'s3',category:'Company Setup',item:'Payment to JM Golden Corporation',budget:3024,paid:3024,paidBy:'Martin',remarks:'Paid 03/02/2026'},
+    {id:'s4',category:'Renovation Works',item:'Wall, door, drainage, toilet, storage cabinet',budget:11840,paid:11840,paidBy:'Multiple',remarks:''},
+    {id:'s5',category:'Renovation Works',item:'Install New Wall Tiles',budget:6804,paid:1267,paidBy:'Multiple',remarks:'Balance RM 5,537'},
+    {id:'s6',category:'Renovation Works',item:'Modify Counter and Install New Basin',budget:3150,paid:20.55,paidBy:'Martin',remarks:'Balance RM 3,129'},
+    {id:'s7',category:'Kitchen Equipment',item:'Exhaust Hood + Ducting',budget:15500,paid:15500,paidBy:'Multiple',remarks:''},
+    {id:'s8',category:'Kitchen Equipment',item:'4-Door Upright Chiller/Freezer',budget:5000,paid:5000,paidBy:'Multiple',remarks:''},
+    {id:'s9',category:'Kitchen Equipment',item:'5-hole Bain Marie with 10 trays',budget:2600,paid:2600,paidBy:'Martin',remarks:'Nanyang Steel'},
+    {id:'s10',category:'Signboard & LED Signage',item:'Main Signage + LED Elephant Sign',budget:4914,paid:4914,paidBy:'Multiple',remarks:''},
+    {id:'s11',category:'Chef Accommodation',item:'Room at the Wharf',budget:2600,paid:2600,paidBy:'Martin',remarks:'Refundable RM 1,950'},
+    {id:'s12',category:'Wiring Works',item:'Plug points, repairs, bulbs, aircond',budget:2497.4,paid:2497.4,paidBy:'Martin',remarks:'Xing Sheng Aircond'},
+    {id:'s13',category:'POS System',item:'FEEDME Subscription',budget:3800,paid:0,paidBy:'-',remarks:'Pending'},
+    {id:'s14',category:'Flooring Upgrade',item:'Floor painting',budget:2000,paid:2000,paidBy:'Shashi',remarks:''},
+    {id:'s15',category:'SESCO Meter Installation',item:'Meter Fee + Collateral Deposit',budget:2396,paid:2396,paidBy:'Shashi',remarks:'Refundable RM 2,200'},
+    {id:'s16',category:'Kitchen Modification',item:'Rack, fan, table, sink relocation',budget:750,paid:750,paidBy:'Shashi',remarks:''},
+  ];
+}
+function getDefaultGroceries() {
+  return [
+    {id:'g1',month:'May',week:2,shop:'Ng Sian Hap',cost:407.25,martin:407.25,shashi:0,satya:0},
+    {id:'g2',month:'May',week:2,shop:'K.E Frozen Mart',cost:526.85,martin:526.85,shashi:0,satya:0},
+    {id:'g3',month:'May',week:2,shop:'A&Z Wholesale',cost:267.5,martin:267.5,shashi:0,satya:0},
+    {id:'g4',month:'May',week:2,shop:'CC Fresh Miri',cost:31.65,martin:31.65,shashi:0,satya:0},
+    {id:'g5',month:'May',week:2,shop:'K.E Frozen Mart',cost:156.6,martin:156.6,shashi:0,satya:0},
+    {id:'g6',month:'May',week:2,shop:'New World Mart',cost:191.5,martin:191.5,shashi:0,satya:0},
+    {id:'g7',month:'May',week:2,shop:'JS Grocery',cost:31,martin:31,shashi:0,satya:0},
+    {id:'g8',month:'May',week:2,shop:'RC Tasty Supplies',cost:518.67,martin:518.67,shashi:0,satya:0},
+    {id:'g9',month:'May',week:2,shop:'Fish Market',cost:354,martin:354,shashi:0,satya:0},
+    {id:'g10',month:'May',week:2,shop:'Nesh Spices',cost:569.75,martin:569.75,shashi:0,satya:0},
+    {id:'g11',month:'May',week:2,shop:'Ketam Boy',cost:269.5,martin:269.5,shashi:0,satya:0},
+    {id:'g12',month:'May',week:2,shop:'A&Z Wholesale',cost:133.8,martin:133.8,shashi:0,satya:0},
+    {id:'g13',month:'May',week:2,shop:"Baba's Powder",cost:122.6,martin:0,shashi:122.6,satya:0},
+    {id:'g14',month:'May',week:3,shop:'NSH Trading',cost:236.6,martin:0,shashi:236.6,satya:0},
+    {id:'g15',month:'May',week:3,shop:'Everwin',cost:71.7,martin:0,shashi:71.7,satya:0},
+    {id:'g16',month:'May',week:3,shop:'Fish Market',cost:663,martin:663,shashi:0,satya:0},
+    {id:'g17',month:'May',week:3,shop:'A&Z Wholesale',cost:127.8,martin:127.8,shashi:0,satya:0},
+    {id:'g18',month:'May',week:3,shop:'K.E Frozen Mart',cost:530.6,martin:530.6,shashi:0,satya:0},
+    {id:'g19',month:'May',week:3,shop:'A&Z Wholesale',cost:555.55,martin:555.55,shashi:0,satya:0},
+    {id:'g20',month:'May',week:3,shop:'A&Z Wholesale',cost:335.5,martin:335.5,shashi:0,satya:0},
+    {id:'g21',month:'May',week:3,shop:'CC Fresh Miri',cost:20,martin:0,shashi:20,satya:0},
+    {id:'g22',month:'May',week:3,shop:'Ng Sian Hap',cost:87.3,martin:0,shashi:87.3,satya:0},
+  ];
+}
+function getDefaultFixed() {
+  return [
+    {id:'f1',desc:'Shop Lot Rental',amount:3500,recipient:'Kekal Niagawan Sdn Bhd',bank:'Public Bank',acc:'3223563004',status:'active',remarks:''},
+    {id:'f2',desc:'Chef Accommodation',amount:650,recipient:'Mr Ong Chee Yee / Mrs Cindy Wong',bank:'Standard Chartered',acc:'348409989005',status:'active',remarks:''},
+    {id:'f3',desc:'Unifi (Acc: 7037914129)',amount:160.06,recipient:'TM',bank:'-',acc:'-',status:'active',remarks:''},
+    {id:'f4',desc:'Coway',amount:0,recipient:'-',bank:'-',acc:'-',status:'pending',remarks:'Amount TBD'},
+    {id:'f5',desc:'Pest Control',amount:0,recipient:'-',bank:'-',acc:'-',status:'pending',remarks:'Amount TBD'},
+  ];
+}
+function getDefaultSalaries() {
+  return [
+    {id:'sal1',month:'May',name:'Aiman',base:1900,wdays:27,ndays:16,phdays:2,ot:3,pay:'Bank Transfer',epf:11,socso:0.7},
+    {id:'sal2',month:'May',name:'Carolyn',base:1800,wdays:27,ndays:15,phdays:2,ot:3,pay:'Bank Transfer',epf:11,socso:0.7},
+    {id:'sal3',month:'May',name:'Febi',base:1700,wdays:27,ndays:11,phdays:2,ot:3,pay:'Cash',epf:0,socso:0},
+    {id:'sal4',month:'May',name:'Febi Friend',base:1700,wdays:27,ndays:7,phdays:2,ot:0,pay:'Cash',epf:0,socso:0},
+    {id:'sal5',month:'May',name:'Alif',base:1700,wdays:27,ndays:6,phdays:2,ot:0,pay:'Cash',epf:0,socso:0},
+  ];
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════
+const fmt = v => 'RM ' + parseFloat(v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+function calcSalaryRow(s){const r=s.base/s.wdays,rH=r/9,rPH=r*2,g=(s.ndays*r)+(s.phdays*rPH)+(s.ot*rH),eD=g*(s.epf/100),sD=g*(s.socso/100);return{gross:g,net:g-eD-sD,epfDed:eD,socsoDed:sD,empEPF:g*.13,empSOCSO:g*.007};}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');['dashboard','transactions','setup','groceries','fixedcosts','salary'].forEach((n,i)=>{if(n===p)document.querySelectorAll('.nav-item')[i].classList.add('active');});}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+document.querySelectorAll('.modal-overlay').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m&&m.id!=='whoami-modal')m.classList.remove('open')});});
+
+// ═══════════════════════════════════════════════════════════════
+// RENDERS
+// ═══════════════════════════════════════════════════════════════
+function renderDashboard(){
+  const s=data.transactions.reduce((a,t)=>a+t.satya,0),sh=data.transactions.reduce((a,t)=>a+t.shashi,0),m=data.transactions.reduce((a,t)=>a+t.martin,0),tot=s+sh+m;
+  const sb=data.setupExpenses.reduce((a,i)=>a+i.budget,0),sp=data.setupExpenses.reduce((a,i)=>a+i.paid,0);
+  const gt=data.groceries.reduce((a,g)=>a+g.cost,0);
+  document.getElementById('m-total').textContent=fmt(tot);
+  document.getElementById('m-paid').textContent=fmt(sp);
+  document.getElementById('m-paid-sub').textContent=sb>0?Math.round(sp/sb*100)+'% of budget':'—';
+  document.getElementById('m-balance').textContent=fmt(sb-sp);
+  document.getElementById('m-groceries').textContent=fmt(gt);
+  const pc=document.getElementById('chart-partners');
+  if(window._pC)window._pC.destroy();
+  window._pC=new Chart(pc,{type:'bar',data:{labels:['Satya','Shashi','Martin'],datasets:[{data:[s,sh,m],backgroundColor:['#a06520','#1e5fa0','#2d7a50'],borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'RM '+v.toLocaleString()},grid:{color:'#f0ede8'}},x:{grid:{display:false}}}}});
+  const cats=[...new Set(data.setupExpenses.map(i=>i.category))].slice(0,6);
+  const sc=document.getElementById('chart-setup');
+  if(window._sC)window._sC.destroy();
+  window._sC=new Chart(sc,{type:'bar',data:{labels:cats.map(c=>c.length>16?c.slice(0,14)+'…':c),datasets:[{label:'Budget',data:cats.map(c=>data.setupExpenses.filter(i=>i.category===c).reduce((a,i)=>a+i.budget,0)),backgroundColor:'#e2dfd8',borderRadius:4},{label:'Paid',data:cats.map(c=>data.setupExpenses.filter(i=>i.category===c).reduce((a,i)=>a+i.paid,0)),backgroundColor:'#b85c38',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>'RM '+v.toLocaleString()},grid:{color:'#f0ede8'}}}}});
+  const recent=[...data.transactions].sort((a,b)=>String(b.id).localeCompare(String(a.id))).slice(0,5);
+  document.getElementById('recent-txn').innerHTML=recent.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Item</th><th>Amount</th><th>By</th></tr></thead><tbody>${recent.map(t=>{const a=t.satya+t.shashi+t.martin,p=t.satya>0?'satya':t.shashi>0?'shashi':'martin';return`<tr><td>${t.date}</td><td>${t.item.slice(0,28)}${t.item.length>28?'…':''}</td><td class="amt">${fmt(a)}</td><td><span class="partner-pill partner-${p}">${p[0].toUpperCase()+p.slice(1)}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No transactions yet</div>';
+  document.getElementById('partner-breakdown').innerHTML=[{n:'Satya',a:s,c:'satya'},{n:'Shashi',a:sh,c:'shashi'},{n:'Martin',a:m,c:'martin'}].map(p=>`<div style="margin-bottom:14px;"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px;"><span class="partner-pill partner-${p.c}">${p.n}</span><span class="amt" style="font-weight:500;">${fmt(p.a)}</span></div><div class="progress-bar"><div class="progress-fill" style="width:${tot>0?Math.round(p.a/tot*100):0}%;background:${p.c==='satya'?'#a06520':p.c==='shashi'?'#1e5fa0':'#2d7a50'}"></div></div><div style="font-size:10.5px;color:var(--text3);margin-top:2px;">${tot>0?Math.round(p.a/tot*100):0}% of total</div></div>`).join('');
+}
+
+function renderTransactions(){
+  const srch=(document.getElementById('txn-search')||{value:''}).value.toLowerCase();
+  const fp=(document.getElementById('txn-filter-paid')||{value:''}).value.toLowerCase();
+  const fc=(document.getElementById('txn-filter-cat')||{value:''}).value;
+  const rows=data.transactions.filter(t=>(t.item+t.receipt+(t.remarks||'')+t.category).toLowerCase().includes(srch)&&(!fp||t[fp]>0)&&(!fc||t.category===fc));
+  const tS=rows.reduce((a,t)=>a+t.satya,0),tSh=rows.reduce((a,t)=>a+t.shashi,0),tM=rows.reduce((a,t)=>a+t.martin,0);
+  const g=e=>document.getElementById(e);
+  if(g('txn-total-satya'))g('txn-total-satya').textContent=fmt(tS);
+  if(g('txn-total-shashi'))g('txn-total-shashi').textContent=fmt(tSh);
+  if(g('txn-total-martin'))g('txn-total-martin').textContent=fmt(tM);
+  if(g('txn-grand'))g('txn-grand').textContent=fmt(tS+tSh+tM);
+  const tb=g('txn-tbody');if(!tb)return;
+  tb.innerHTML=rows.map((t,i)=>`<tr><td style="color:var(--text3);font-size:11px;">${i+1}</td><td>${t.date}</td><td style="font-size:11px;color:var(--text2);">${t.receipt||''}</td><td>${t.item}</td><td class="amt ${t.satya?'amt-pos':''}">${t.satya?fmt(t.satya):'-'}</td><td class="amt ${t.shashi?'amt-pos':''}">${t.shashi?fmt(t.shashi):'-'}</td><td class="amt ${t.martin?'amt-pos':''}">${t.martin?fmt(t.martin):'-'}</td><td style="font-size:11px;color:var(--text2);">${t.remarks||''}</td><td style="font-size:11px;color:var(--text3);">${t.addedBy||'—'}</td><td><button class="btn btn-sm" style="color:var(--red);" onclick="deleteItem('transactions','${t.id}')">✕</button></td></tr>`).join('')||'<tr><td colspan="10"><div class="empty">No transactions found</div></td></tr>';
+}
+
+function renderSetup(){
+  const bgt=data.setupExpenses.reduce((a,i)=>a+i.budget,0),pd=data.setupExpenses.reduce((a,i)=>a+i.paid,0);
+  const g=e=>document.getElementById(e);
+  if(g('setup-budget'))g('setup-budget').textContent=fmt(bgt);
+  if(g('setup-paid2'))g('setup-paid2').textContent=fmt(pd);
+  if(g('setup-outstanding'))g('setup-outstanding').textContent=fmt(bgt-pd);
+  const cats=[...new Set(data.setupExpenses.map(i=>i.category))];
+  const el=g('setup-list');if(!el)return;
+  el.innerHTML=cats.map(cat=>{
+    const items=data.setupExpenses.filter(i=>i.category===cat);
+    const cb=items.reduce((a,i)=>a+i.budget,0),cp=items.reduce((a,i)=>a+i.paid,0),pct=cb>0?Math.round(cp/cb*100):0;
+    return`<div style="margin-bottom:18px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;"><span style="font-size:13.5px;font-weight:500;">${cat}</span><span style="font-size:11px;color:var(--text2);">${fmt(cp)} / ${fmt(cb)} (${pct}%)</span></div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><div class="table-wrap" style="margin-top:7px;"><table><thead><tr><th>Item</th><th>Budget</th><th>Paid</th><th>Balance</th><th>By</th><th>Status</th></tr></thead><tbody>${items.map(i=>{const b=i.budget-i.paid;return`<tr><td>${i.item}</td><td class="amt">${fmt(i.budget)}</td><td class="amt amt-pos">${fmt(i.paid)}</td><td class="amt ${b>0?'amt-neg':''}">${fmt(b)}</td><td><span class="partner-pill partner-${(i.paidBy||'').toLowerCase()}">${i.paidBy}</span></td><td><span class="badge ${b===0?'badge-green':'badge-amber'}">${b===0?'Paid':'Partial'}</span></td></tr>`}).join('')}</tbody></table></div></div>`;
+  }).join('');
+}
+
+function renderGroceries(){
+  const mEl=document.getElementById('groc-month'),sEl=document.getElementById('groc-search');
+  const month=mEl?mEl.value:'May',srch=sEl?sEl.value.toLowerCase():'';
+  const rows=data.groceries.filter(g=>g.month===month&&g.shop.toLowerCase().includes(srch));
+  const tM=rows.reduce((a,g)=>a+g.martin,0),tSh=rows.reduce((a,g)=>a+g.shashi,0),tSa=rows.reduce((a,g)=>a+g.satya,0);
+  const ge=e=>document.getElementById(e);
+  if(ge('groc-grand'))ge('groc-grand').textContent=fmt(tM+tSh+tSa);
+  if(ge('groc-martin'))ge('groc-martin').textContent=fmt(tM);
+  if(ge('groc-shashi'))ge('groc-shashi').textContent=fmt(tSh);
+  if(ge('groc-satya'))ge('groc-satya').textContent=fmt(tSa);
+  const tb=ge('groc-tbody');if(!tb)return;
+  tb.innerHTML=rows.map((g,i)=>`<tr><td style="color:var(--text3);font-size:11px;">${i+1}</td><td>${g.month}</td><td>Wk ${g.week}</td><td>${g.shop}</td><td class="amt">${fmt(g.cost)}</td><td class="amt ${g.martin?'amt-pos':''}">${g.martin?fmt(g.martin):'-'}</td><td class="amt ${g.shashi?'amt-pos':''}">${g.shashi?fmt(g.shashi):'-'}</td><td class="amt ${g.satya?'amt-pos':''}">${g.satya?fmt(g.satya):'-'}</td><td><button class="btn btn-sm" style="color:var(--red);" onclick="deleteItem('groceries','${g.id}')">✕</button></td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">No entries for this month</div></td></tr>';
+}
+
+function renderFixed(){
+  const tot=data.fixedCosts.filter(f=>f.status==='active').reduce((a,f)=>a+f.amount,0);
+  const pend=data.fixedCosts.filter(f=>f.status==='pending').length;
+  const ge=e=>document.getElementById(e);
+  if(ge('fixed-total'))ge('fixed-total').textContent=fmt(tot);
+  if(ge('fixed-pending'))ge('fixed-pending').textContent=pend;
+  const tb=ge('fixed-tbody');if(!tb)return;
+  tb.innerHTML=data.fixedCosts.map((f,i)=>`<tr><td style="color:var(--text3);font-size:11px;">${i+1}</td><td style="font-weight:500;">${f.desc}</td><td class="amt">${f.amount?fmt(f.amount):'TBD'}</td><td>${f.recipient||'-'}</td><td style="font-size:11px;color:var(--text2);">${f.bank||'-'}</td><td style="font-family:'DM Mono',monospace;font-size:11px;">${f.acc||'-'}</td><td><span class="badge ${f.status==='active'?'badge-green':'badge-amber'}">${f.status==='active'?'Active':'Pending'}</span></td><td><button class="btn btn-sm" style="color:var(--red);" onclick="deleteItem('fixedCosts','${f.id}')">✕</button></td></tr>`).join('');
+}
+
+function renderSalary(){
+  const months=[...new Set(data.salaries.map(s=>s.month))];
+  const te=document.getElementById('salary-tabs');
+  if(te)te.innerHTML=months.map((m,i)=>`<button class="tab ${i===0?'active':''}" onclick="switchSalMonth('${m}',this)">${m}</button>`).join('');
+  renderSalMonth(months[0]||'May');
+  const tG=data.salaries.reduce((a,s)=>a+calcSalaryRow(s).gross,0);
+  const tN=data.salaries.reduce((a,s)=>a+calcSalaryRow(s).net,0);
+  const tE=data.salaries.reduce((a,s)=>{const c=calcSalaryRow(s);return a+c.empEPF+c.empSOCSO},0);
+  const ge=e=>document.getElementById(e);
+  if(ge('sal-gross'))ge('sal-gross').textContent=fmt(tG);
+  if(ge('sal-net'))ge('sal-net').textContent=fmt(tN);
+  if(ge('sal-employer'))ge('sal-employer').textContent=fmt(tE);
+}
+function switchSalMonth(m,btn){document.querySelectorAll('#salary-tabs .tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');renderSalMonth(m);}
+function renderSalMonth(month){
+  const staff=data.salaries.filter(s=>s.month===month);
+  const el=document.getElementById('salary-content');if(!el)return;
+  el.innerHTML=`<div class="salary-grid">${staff.map(s=>{const c=calcSalaryRow(s);return`<div class="card" style="padding:16px;"><div style="display:flex;align-items:center;gap:9px;margin-bottom:12px;"><div style="width:34px;height:34px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;">${s.name[0]}</div><div><div style="font-weight:600;font-size:13.5px;">${s.name}</div><div style="font-size:10.5px;color:var(--text2);">${s.pay} · ${month}</div></div></div><div style="display:flex;flex-direction:column;gap:5px;font-size:12px;"><div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Base salary</span><span class="amt">${fmt(s.base)}</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Days worked</span><span>${s.ndays}/${s.wdays} + ${s.phdays}PH</span></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">OT hours</span><span>${s.ot} hr(s)</span></div><div style="border-top:1px solid var(--border);margin:3px 0;"></div><div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Gross salary</span><span class="amt" style="font-weight:500;">${fmt(c.gross)}</span></div>${c.epfDed>0?`<div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">EPF ded.</span><span class="amt amt-neg">-${fmt(c.epfDed)}</span></div>`:''}<div style="display:flex;justify-content:space-between;margin-top:2px;font-size:13px;"><span style="font-weight:500;">Net salary</span><span class="amt amt-pos" style="font-weight:600;">${fmt(c.net)}</span></div>${c.empEPF>0?`<div style="display:flex;justify-content:space-between;padding:5px;background:var(--bg);border-radius:4px;margin-top:4px;font-size:10.5px;"><span style="color:var(--text3);">Employer EPF+SOCSO</span><span class="amt">${fmt(c.empEPF+c.empSOCSO)}</span></div>`:''}</div><button class="btn btn-sm" style="margin-top:10px;width:100%;color:var(--red);" onclick="deleteItem('salaries','${s.id}')">Remove</button></div>`}).join('')}${!staff.length?'<div class="empty" style="grid-column:1/-1;">No records for this month</div>':''}</div>`;
+}
+
+function renderAll(){renderDashboard();renderTransactions();renderSetup();renderGroceries();renderFixed();renderSalary();}
+
+// ═══════════════════════════════════════════════════════════════
+// SAVE ACTIONS (write to Firebase)
+// ═══════════════════════════════════════════════════════════════
+async function saveTransaction(){
+  const pb=document.getElementById('txn-paidby').value,amt=parseFloat(document.getElementById('txn-amount').value)||0;
+  const id=genId();
+  const rec={id,date:document.getElementById('txn-date').value||new Date().toISOString().split('T')[0],receipt:document.getElementById('txn-receipt').value,category:document.getElementById('txn-cat').value,item:document.getElementById('txn-item').value,satya:pb==='satya'?amt:0,shashi:pb==='shashi'?amt:0,martin:pb==='martin'?amt:0,remarks:document.getElementById('txn-remarks').value,addedBy:currentUser};
+  await db.ref('transactions/'+id).set(rec);
+  closeModal('modal-transaction');
+  ['txn-date','txn-receipt','txn-item','txn-amount','txn-recipient','txn-remarks'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
+  showToast('Transaction saved ✓');
+}
+
+async function saveGrocery(){
+  const pb=document.getElementById('groc-paidby').value,cost=parseFloat(document.getElementById('groc-cost').value)||0;
+  const id=genId();
+  await db.ref('groceries/'+id).set({id,month:document.getElementById('groc-m').value,week:parseInt(document.getElementById('groc-w').value),shop:document.getElementById('groc-shop').value,cost,martin:pb==='martin'?cost:0,shashi:pb==='shashi'?cost:0,satya:pb==='satya'?cost:0});
+  closeModal('modal-grocery');
+  document.getElementById('groc-shop').value='';document.getElementById('groc-cost').value='';
+  showToast('Grocery entry saved ✓');
+}
+
+async function saveFixed(){
+  const id=genId();
+  await db.ref('fixedCosts/'+id).set({id,desc:document.getElementById('fixed-desc').value,amount:parseFloat(document.getElementById('fixed-amt').value)||0,recipient:document.getElementById('fixed-recip').value,bank:document.getElementById('fixed-bank').value,acc:document.getElementById('fixed-acc').value,status:document.getElementById('fixed-status').value,remarks:document.getElementById('fixed-rem').value});
+  closeModal('modal-fixed');showToast('Fixed cost saved ✓');
+}
+
+function calcSalary(){
+  const base=parseFloat(document.getElementById('sal-base').value)||0;if(!base)return;
+  const c=calcSalaryRow({base,wdays:parseFloat(document.getElementById('sal-wdays').value)||27,ndays:parseFloat(document.getElementById('sal-ndays').value)||0,phdays:parseFloat(document.getElementById('sal-phdays').value)||0,ot:parseFloat(document.getElementById('sal-ot').value)||0,epf:parseFloat(document.getElementById('sal-epf').value)||0,socso:parseFloat(document.getElementById('sal-socso').value)||0});
+  document.getElementById('sal-preview').style.display='block';
+  document.getElementById('prev-gross').textContent=fmt(c.gross);document.getElementById('prev-net').textContent=fmt(c.net);
+}
+
+async function saveSalary(){
+  const id=genId();
+  await db.ref('salaries/'+id).set({id,month:document.getElementById('sal-month').value,name:document.getElementById('sal-name').value,base:parseFloat(document.getElementById('sal-base').value)||0,wdays:parseFloat(document.getElementById('sal-wdays').value)||27,ndays:parseFloat(document.getElementById('sal-ndays').value)||0,phdays:parseFloat(document.getElementById('sal-phdays').value)||0,ot:parseFloat(document.getElementById('sal-ot').value)||0,pay:document.getElementById('sal-pay').value,epf:parseFloat(document.getElementById('sal-epf').value)||0,socso:parseFloat(document.getElementById('sal-socso').value)||0});
+  closeModal('modal-salary');showToast('Salary record saved ✓');
+}
+
+async function saveSetupItem(){
+  const id=genId();
+  await db.ref('setupExpenses/'+id).set({id,category:document.getElementById('setup-cat').value,item:document.getElementById('setup-item-desc').value,budget:parseFloat(document.getElementById('setup-item-budget').value)||0,paid:parseFloat(document.getElementById('setup-item-paid').value)||0,paidBy:document.getElementById('setup-item-by').value,remarks:document.getElementById('setup-item-remarks').value});
+  closeModal('modal-setup');showToast('Setup item saved ✓');
+}
+
+async function deleteItem(collection, id){
+  if(!confirm('Remove this entry?'))return;
+  await db.ref(collection+'/'+id).remove();
+  showToast('Entry removed');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+const savedCfg = localStorage.getItem(CFG_KEY);
+if (savedCfg) {
+  try { initFirebase(JSON.parse(savedCfg)); }
+  catch(e) { document.getElementById('setup-screen').style.display='flex'; }
+}
+// else setup screen is shown by default
+</script>
+</body>
+</html>
